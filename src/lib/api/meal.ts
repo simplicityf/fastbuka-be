@@ -1,53 +1,90 @@
-import { CreateMealRequest, UpdateMealRequest, Meal, MealFilters } from '@/lib/types/meal';
-import { apiService } from './auth';
+import {
+    CreateMealRequest,
+    UpdateMealRequest,
+    Meal,
+    MealFilters,
+} from "@/lib/types/meal";
+import { apiService } from "./auth";
 
 class MealsService {
-  async createMeal(mealData: CreateMealRequest): Promise<Meal> {
-    return apiService.request<Meal>('/meals', {
-      method: 'POST',
-      body: JSON.stringify(mealData),
-    });
-  }
+    async createMeal(mealData: CreateMealRequest | FormData): Promise<Meal> {
+        const isFormData = mealData instanceof FormData;
 
-  async getMeals(filters?: MealFilters): Promise<Meal[]> {
-    const queryParams = new URLSearchParams();
-    
-    if (filters?.categories) {
-      queryParams.append('categories', filters.categories.join(','));
+        const options: RequestInit = {
+            method: "POST",
+        };
+
+        if (isFormData) {
+            options.body = mealData;
+        } else {
+            options.body = JSON.stringify(mealData);
+            options.headers = {
+                "Content-Type": "application/json",
+            };
+        }
+
+        return apiService.request<Meal>("/meals", options);
     }
-    if (filters?.vendorId) {
-      queryParams.append('vendorId', filters.vendorId);
+
+    async getMeals(filters?: MealFilters): Promise<Meal[]> {
+        const queryParams = new URLSearchParams();
+
+        if (filters?.categories) {
+            queryParams.append("categories", filters.categories.join(","));
+        }
+        if (filters?.vendorId) {
+            queryParams.append("vendorId", filters.vendorId);
+        }
+        if (filters?.status) {
+            queryParams.append("status", filters.status);
+        }
+
+        const queryString = queryParams.toString();
+        const url = queryString ? `/meals?${queryString}` : "/meals";
+
+        return apiService.request<Meal[]>(url);
     }
-    if (filters?.status) {
-      queryParams.append('status', filters.status);
+
+    async getMealById(id: string): Promise<Meal> {
+        return apiService.request<Meal>(`/meals/${id}`);
     }
 
-    const queryString = queryParams.toString();
-    const url = queryString ? `/meals?${queryString}` : '/meals';
-    
-    return apiService.request<Meal[]>(url);
-  }
+    async updateMeal(
+        id: string,
+        mealData: UpdateMealRequest | FormData
+    ): Promise<Meal> {
+        const isFormData = mealData instanceof FormData;
 
-  async getMealById(id: string): Promise<Meal> {
-    return apiService.request<Meal>(`/meals/${id}`);
-  }
+        const options: RequestInit = {
+            method: "PATCH",
+        };
 
-  async updateMeal(id: string, mealData: UpdateMealRequest): Promise<Meal> {
-    return apiService.request<Meal>(`/meals/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(mealData),
-    });
-  }
+        if (isFormData) {
+            options.body = mealData;
+        } else {
+            options.body = JSON.stringify(mealData);
+            options.headers = {
+                "Content-Type": "application/json",
+            };
+        }
 
-  async deleteMeal(id: string): Promise<void> {
-    return apiService.request<void>(`/meals/${id}`, {
-      method: 'DELETE',
-    });
-  }
+        return apiService.request<Meal>(`/meals/${id}`, options);
+    }
 
-  async getMyMeals(): Promise<Meal[]> {
-    return this.getMeals();
-  }
+    async deleteMeal(id: string): Promise<void> {
+        return apiService.request<void>(`/meals/${id}`, {
+            method: "DELETE",
+        });
+    }
+
+    async getMyMeals(): Promise<Meal[]> {
+        return this.getMeals();
+    }
+
+    async getCategories(): Promise<string[]> {
+        return apiService.request<string[]>("/meals/categories");
+    }
+
 }
 
 export const mealsService = new MealsService();

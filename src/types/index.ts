@@ -2,7 +2,7 @@ export type UserRole = "CUSTOMER" | "VENDOR";
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 export type FoodCategory = "NIGERIA_DISH" | "LOCAL" | "SOUP" | "FAST_FOOD" | "SWALLOW" | "INTERCONTINENTAL_DISH" | "PASTRIES" | "WESTERN";
 export type FoodStatus = "IN_STOCK" | "OUT_OF_STOCK";
-export type OrderStatus = "Pending" | "Delivered" | "Cancelled" | "Processing";
+export type OrderStatus = "ORDERED" | "PROCESSING" | "DELIVERED";
 
 export interface CustomerSignupData {
   email: string;

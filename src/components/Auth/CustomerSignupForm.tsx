@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Input from '../UI/Input';
 import { apiService } from '@/lib/api/auth';
 import { useRouter } from 'next/navigation';
+import Toast from '../UI/Toast';
 
 const initialData: CustomerSignupData = {
   email: '',
@@ -23,6 +24,7 @@ export default function CustomerSignupForm() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const router = useRouter();
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -37,9 +39,10 @@ export default function CustomerSignupForm() {
 
     try {
       await apiService.customerSignup(formData);
-      alert('Registration successful! Please sign in.');
+      setToast({ message: 'Registration successful! Please sign in.', variant: 'success' });
       router.push('/signin');
     } catch (err) {
+      setToast({ message: 'Registration failed', variant: 'error' });
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
       setIsLoading(false);
@@ -87,6 +90,14 @@ export default function CustomerSignupForm() {
       >
         {isLoading ? 'Signing Up...' : 'Sign Up as Customer'}
       </Button>
+      
+      {toast && (
+        <Toast
+          message={toast.message}
+          variant={toast.variant}
+          duration={3000}
+        />
+      )}
 
       <p className="mt-4 text-sm text-center text-gray-500">
         Already have an account? <Link href="/signin" className="text-[#4CAF50] hover:underline font-medium">Sign In</Link>

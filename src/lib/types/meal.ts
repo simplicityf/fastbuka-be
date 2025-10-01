@@ -13,6 +13,7 @@ export interface CreateMealRequest {
 export type UpdateMealRequest = Partial<CreateMealRequest>
 
 export interface Meal extends Food {
+  category: string;
   vendorId: string;
   createdAt: string;
   updatedAt: string;

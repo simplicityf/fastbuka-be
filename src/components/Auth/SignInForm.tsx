@@ -5,12 +5,14 @@ import Input from '../UI/Input';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import Toast from '../UI/Toast';
 
 export default function SignInForm() {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null);
   
   const { login } = useAuth();
   const router = useRouter();
@@ -22,8 +24,10 @@ export default function SignInForm() {
 
     try {
       await login(email, password);
+      setToast({ message: 'Login Successful', variant: 'success' });
       router.push('/dashboard/home');
     } catch (err) {
+      setToast({ message: 'Login failed', variant: 'error' });
       setError(err instanceof Error ? err.message : 'Sign in failed');
     } finally {
       setIsLoading(false);
@@ -64,6 +68,14 @@ export default function SignInForm() {
         {isLoading ? 'Signing In...' : 'Sign In'}
       </Button>
 
+      {toast && (
+        <Toast
+          message={toast.message}
+          variant={toast.variant}
+          duration={3000}
+        />
+      )}
+      
       <p className="mt-4 text-sm text-center text-gray-500">
         Don&apos;t have an account? <Link href="/signup" className="text-[#4CAF50] hover:underline font-medium">Sign Up</Link>
       </p>

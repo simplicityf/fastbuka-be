@@ -29,8 +29,11 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
   const [toastVariant, setToastVariant] = useState<"success" | "error" | "info">("success");
   const [isLoading, setIsLoading] = useState(false);
 
+
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
+  const isVendor = user?.role === 'VENDOR';
+  const isMyMeal = isVendor && food.vendorId === user?.id;
 
   const handlePlaceOrderClick = () => {
     setQuantity(1);
@@ -50,7 +53,7 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
         mealId: food.id.toString(),
         quantity: quantity
       });
-      
+
       setIsPaymentModalOpen(false);
       setToastMessage(`Order for ${quantity} x ${food.name} placed successfully! 🎉`);
       setToastVariant("success");
@@ -97,8 +100,9 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
     <>
       {/* Food Card */}
       <div className="border rounded-2xl shadow-md overflow-hidden bg-white flex flex-col hover:shadow-lg transition-shadow duration-300 relative">
+
         {/* Actions Dropdown for Vendor */}
-        {showActions && (
+        {showActions && isMyMeal && (
           <div className="absolute top-2 right-2 z-10">
             <button
               onClick={() => setIsActionsDropdownOpen(!isActionsDropdownOpen)}
@@ -106,7 +110,7 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
             >
               <span className="text-gray-600">⚙️</span>
             </button>
-            
+
             {isActionsDropdownOpen && (
               <div className="absolute right-0 mt-1 w-32 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
                 <button
@@ -134,6 +138,7 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
           </div>
         )}
 
+
         <Image
           src={food.imageUrl}
           alt={food.name}
@@ -153,16 +158,15 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
             ${food.price.toFixed(2)}
           </p>
           <span
-            className={`inline-block mt-2 text-xs px-3 py-1 rounded-full font-medium ${
-              isInStock
+            className={`inline-block mt-2 text-xs px-3 py-1 rounded-full font-medium ${isInStock
                 ? "bg-green-100 text-green-800"
                 : "bg-red-100 text-red-800"
-            }`}
+              }`}
           >
             {food.status.replace("_", " ")}
           </span>
         </div>
-        
+
         {/* Show order button only for customers */}
         {isCustomer && (
           <div className="p-4 border-t">
@@ -261,39 +265,44 @@ export default function FoodCard({ food, onMealUpdated, showActions = false }: F
         </Modal>
       )}
 
-      {/* Edit Meal Modal */}
-      <EditMealModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        meal={food}
-        onMealUpdated={onMealUpdated || (() => {})}
-      />
+      {/* Edit Meal Modal (only owner can see) */}
+      {isMyMeal && (
+        <EditMealModal
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          meal={food}
+          onMealUpdated={onMealUpdated || (() => { })}
+        />
+      )}
 
-      {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        title="Confirm Delete"
-      >
-        <p className="text-gray-600">
-          Are you sure you want to delete <strong>{food.name}</strong>?
-        </p>
-        <p className="text-sm text-red-500 mt-2">
-          This action cannot be undone.
-        </p>
-        <div className="mt-6 flex justify-end space-x-3">
-          <Button
-            variant="secondary"
-            onClick={() => setIsDeleteModalOpen(false)}
-            disabled={isLoading}
-          >
-            Cancel
-          </Button>
-          <Button variant="danger" onClick={handleDeleteMeal} disabled={isLoading}>
-            {isLoading ? 'Deleting...' : 'Delete'}
-          </Button>
-        </div>
-      </Modal>
+      {/* Delete Confirmation Modal (only owner can see) */}
+      {isMyMeal && (
+        <Modal
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          title="Confirm Delete"
+        >
+          <p className="text-gray-600">
+            Are you sure you want to delete <strong>{food.name}</strong>?
+          </p>
+          <p className="text-sm text-red-500 mt-2">
+            This action cannot be undone.
+          </p>
+          <div className="mt-6 flex justify-end space-x-3">
+            <Button
+              variant="secondary"
+              onClick={() => setIsDeleteModalOpen(false)}
+              disabled={isLoading}
+            >
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleDeleteMeal} disabled={isLoading}>
+              {isLoading ? 'Deleting...' : 'Delete'}
+            </Button>
+          </div>
+        </Modal>
+      )}
+
 
       {/* Success Toast */}
       {showToast && <Toast message={toastMessage} variant={toastVariant} />}

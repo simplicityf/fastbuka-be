@@ -11,10 +11,17 @@ class ApiService {
     const url = `${API_BASE_URL}${endpoint}`;
     const token = this.getToken();
 
-    const headers = new Headers({
-      'Content-Type': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` }),
-    });
+    // Create headers object
+    const headers = new Headers();
+
+    if (!(options.body instanceof FormData)) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    // Add authorization if token exists
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
 
     // Merge headers from options
     if (options.headers) {
@@ -45,7 +52,7 @@ class ApiService {
       }
 
       const data = await response.json();
-      return data.data ?? data; // Handle both {data: T} and direct T responses
+      return data.data ?? data;
     } catch (error) {
       if (error instanceof Error) {
         throw error;
@@ -54,7 +61,6 @@ class ApiService {
     }
   }
 
-  
   // Auth methods
   async customerSignup(signupData: CustomerSignupData): Promise<{ message: string }> {
     return this.request<{ message: string }>('/auth/signup', {

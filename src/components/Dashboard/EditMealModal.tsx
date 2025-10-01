@@ -7,6 +7,7 @@ import { UpdateMealRequest } from '@/lib/types/meal';
 import { Food, FoodCategory } from '@/types';
 import { mealsService } from '@/lib/api/meal';
 import Image from 'next/image';
+import Toast from '../UI/Toast';
 
 interface EditMealModalProps {
   isOpen: boolean;
@@ -19,6 +20,8 @@ export default function EditMealModal({ isOpen, onClose, meal, onMealUpdated }: 
   const [formData, setFormData] = useState<UpdateMealRequest>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null);
 
   useEffect(() => {
     if (meal) {
@@ -35,19 +38,21 @@ export default function EditMealModal({ isOpen, onClose, meal, onMealUpdated }: 
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
-
+  
     if (name === 'price') {
       setFormData(prev => ({ ...prev, [name]: parseFloat(value) || 0 }));
     } else if (name === 'imageUrl' && type === 'file') {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (file) {
+        setImageFile(file);
+        // just for preview
         setFormData(prev => ({ ...prev, imageUrl: URL.createObjectURL(file) }));
       }
     } else {
       setFormData(prev => ({ ...prev, [name]: value }));
     }
     setError('');
-  };
+  };  
 
   const handleCategoryChange = (category: FoodCategory) => {
     setFormData(prev => {
@@ -62,17 +67,52 @@ export default function EditMealModal({ isOpen, onClose, meal, onMealUpdated }: 
     e.preventDefault();
     setIsLoading(true);
     setError('');
-
+  
     try {
-      await mealsService.updateMeal(meal.id.toString(), formData);
+      const formPayload = new FormData();
+      
+      // Only append changed fields with proper null checks
+      if (formData.name !== undefined && formData.name !== meal.name) {
+        formPayload.append("name", formData.name);
+      }
+      if (formData.description !== undefined && formData.description !== meal.description) {
+        formPayload.append("description", formData.description);
+      }
+      if (formData.price !== undefined && formData.price !== meal.price) {
+        formPayload.append("price", formData.price.toString());
+      }
+      if (formData.status !== undefined && formData.status !== meal.status) {
+        formPayload.append("status", formData.status);
+      }
+      if (formData.categories !== undefined && JSON.stringify(formData.categories) !== JSON.stringify(meal.categories)) {
+        // Append each category individually
+        formData.categories.forEach(category => {
+          formPayload.append("categories[]", category);
+        });
+      }
+  
+      if (imageFile) {
+        formPayload.append("image", imageFile);
+      }
+  
+      // Check if there are any fields to update
+      if (formPayload.entries().next().done && !imageFile) {
+        setToast({ message: 'No changes detected', variant: 'info' });
+        setIsLoading(false);
+        return;
+      }
+  
+      await mealsService.updateMeal(meal.id.toString(), formPayload as FormData);
       onMealUpdated();
+      setToast({ message: 'Meal updated successfully', variant: 'success' });
       onClose();
     } catch (err) {
+      setToast({ message: 'Failed to update meal', variant: 'error' });
       setError(err instanceof Error ? err.message : 'Failed to update meal');
     } finally {
       setIsLoading(false);
     }
-  };
+  }; 
 
   const foodCategories: FoodCategory[] = [
     'SWALLOW',
@@ -125,10 +165,9 @@ export default function EditMealModal({ isOpen, onClose, meal, onMealUpdated }: 
             className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-[#4CAF50] focus:border-[#4CAF50]"
           />
           {formData.imageUrl && (
-
             <Image
-            width={96}
-            height={96}
+              width={96}
+              height={96}
               src={formData.imageUrl}
               alt="Meal preview"
               className="mt-2 h-24 w-24 object-cover rounded"
@@ -195,6 +234,14 @@ export default function EditMealModal({ isOpen, onClose, meal, onMealUpdated }: 
             {isLoading ? 'Updating...' : 'Update Meal'}
           </Button>
         </div>
+
+        {toast && (
+          <Toast
+            message={toast.message}
+            variant={toast.variant}
+            duration={3000}
+          />
+        )}
       </form>
     </Modal>
   );

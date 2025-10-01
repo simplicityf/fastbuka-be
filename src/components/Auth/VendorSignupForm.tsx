@@ -6,6 +6,7 @@ import { VendorSignupData } from '@/types';
 import Link from 'next/link';
 import { apiService } from '@/lib/api/auth';
 import { useRouter } from 'next/navigation';
+import Toast from '../UI/Toast';
 
 const initialData: VendorSignupData = {
   email: '',
@@ -25,6 +26,7 @@ export default function VendorSignupForm() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const router = useRouter();
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -39,9 +41,10 @@ export default function VendorSignupForm() {
 
     try {
       await apiService.vendorSignup(formData);
-      alert('Vendor registration successful! Please sign in to continue.');
+      setToast({ message: 'Vendor registration successful! Please sign in to continue.', variant: 'success' });
       router.push('/signin');
     } catch (err) {
+      setToast({ message: 'Vendor registration failed', variant: 'error' });
       setError(err instanceof Error ? err.message : 'Vendor registration failed');
     } finally {
       setIsLoading(false);
@@ -159,6 +162,14 @@ export default function VendorSignupForm() {
       >
         {isLoading ? 'Creating Vendor Account...' : 'Sign Up as Vendor'}
       </Button>
+
+      {toast && (
+        <Toast
+          message={toast.message}
+          variant={toast.variant}
+          duration={3000}
+        />
+      )}
 
       <p className="mt-4 text-sm text-center text-gray-500">
         Already have an account?{' '}

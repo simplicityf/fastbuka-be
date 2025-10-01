@@ -1,11 +1,32 @@
 'use client';
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react"; // Import useEffect and useRef
 import { OrderWithDetails } from '@/lib/types/order';
 import Button from "../UI/Button";
 import Modal from "../UI/Modal";
 import { ordersService } from '@/lib/api/order';
 import { useAuth } from '@/contexts/AuthContext';
 import { OrderStatus } from "@/types";
+import Toast from "../UI/Toast";
+
+function useInterval(callback: () => void, delay: number | null) {
+  const savedCallback = useRef(callback);
+
+  // Remember the latest callback.
+  useEffect(() => {
+    savedCallback.current = callback;
+  }, [callback]);
+
+  // Set up the interval.
+  useEffect(() => {
+    function tick() {
+      savedCallback.current();
+    }
+    if (delay !== null) {
+      const id = setInterval(tick, delay);
+      return () => clearInterval(id);
+    }
+  }, [delay]);
+}
 
 interface OrderTableProps {
   orders: OrderWithDetails[];
@@ -22,6 +43,12 @@ export default function OrderTable({ orders, onOrderUpdated }: OrderTableProps) 
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
   const isVendor = user?.role === 'VENDOR';
+
+  // auto-refresh logic using the custom hook
+  useInterval(() => {
+    console.log('Auto-refreshing orders...'); 
+    onOrderUpdated(); 
+  }, 10000); 
 
   const handleDeleteClick = (order: OrderWithDetails) => {
     setSelectedOrder(order);
@@ -55,41 +82,35 @@ export default function OrderTable({ orders, onOrderUpdated }: OrderTableProps) 
     setIsUpdateModalOpen(true);
   };
 
-  const getStatusColor = (status: OrderStatus) => {
-    switch (status) {
-      case "Delivered":
-        return "bg-green-100 text-green-800";
-      case "Pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "Processing":
-        return "bg-blue-100 text-blue-800";
-      case "Cancelled":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
+const getStatusColor = (status: OrderStatus) => {
+  switch (status) {
+    case "DELIVERED":
+      return "bg-green-100 text-green-800";
+    case "ORDERED":
+      return "bg-yellow-100 text-yellow-800";
+    case "PROCESSING":
+      return "bg-blue-100 text-blue-800";
+    default:
+      return "bg-gray-100 text-gray-800";
+  }
+};
 
-  // Customers can only change status to "Delivered"
-  const getAvailableStatuses = (currentStatus: OrderStatus): OrderStatus[] => {
-    if (isCustomer) {
-      return currentStatus === 'Processing' ? ['Delivered'] : [currentStatus];
-    }
-    
-    if (isVendor) {
-      switch (currentStatus) {
-        case 'Pending':
-          return ['Processing', 'Cancelled'];
-        case 'Processing':
-          return ['Delivered', 'Cancelled'];
-        default:
-          return [currentStatus];
-      }
-    }
-    
-    return [currentStatus];
-  };
+const getAvailableStatuses = (currentStatus: OrderStatus): OrderStatus[] => {
+  if (isCustomer) {
+    // Customer can only mark as DELIVERED
+    return currentStatus === "DELIVERED"
+      ? ["DELIVERED"]
+      : [currentStatus, "DELIVERED"];
+  }
 
+  if (isVendor) {
+    // Vendor can update to PROCESSING or DELIVERED
+    return Array.from(new Set([currentStatus, "PROCESSING", "DELIVERED"]));
+  }
+
+  return [currentStatus];
+};
+  
   return (
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
@@ -161,20 +182,17 @@ export default function OrderTable({ orders, onOrderUpdated }: OrderTableProps) 
                     👁️
                   </button>
                   
-                  {/* Show update button only if status can be changed */}
-                  {(getAvailableStatuses(order.status).length > 1 || 
-                    (isCustomer && order.status === 'Processing')) && (
+                  
                     <button
                       onClick={() => handleUpdateClick(order)}
-                      className="text-[#4CAF50] hover:text-green-700"
+                      className="text-black hover:text-green-700"
                       title="Update Status"
                     >
                       ✏️
                     </button>
-                  )}
                   
                   {/* Show delete button for vendors or if order is cancellable */}
-                  {(isVendor || order.status === 'Pending') && (
+                  {(isVendor || order.status === 'ORDERED') && (
                     <button
                       onClick={() => handleDeleteClick(order)}
                       className="text-red-600 hover:text-red-900"
@@ -299,7 +317,6 @@ export default function OrderTable({ orders, onOrderUpdated }: OrderTableProps) 
   );
 }
 
-// Update Order Form Component
 const UpdateOrderForm: React.FC<{ 
   order: OrderWithDetails; 
   onSave: () => void;
@@ -307,6 +324,7 @@ const UpdateOrderForm: React.FC<{
 }> = ({ order, onSave, availableStatuses }) => {
   const [status, setStatus] = useState<OrderStatus>(order.status);
   const [isLoading, setIsLoading] = useState(false);
+  const [toast, setToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -315,9 +333,10 @@ const UpdateOrderForm: React.FC<{
     try {
       await ordersService.updateOrderStatus(order.id, { status });
       onSave();
+      setToast({ message: 'Order status changed successfull', variant: 'success' });
     } catch (error) {
       console.error('Failed to update order:', error);
-      alert('Failed to update order status');
+      setToast({ message: 'Failed to update order status', variant: 'error' });
     } finally {
       setIsLoading(false);
     }
@@ -356,6 +375,15 @@ const UpdateOrderForm: React.FC<{
           {isLoading ? 'Updating...' : 'Update Status'}
         </Button>
       </div>
+
+      {toast && (
+        <Toast
+          message={toast.message}
+          variant={toast.variant}
+          duration={3000}
+        />
+      )}
+      
     </form>
   );
 };
